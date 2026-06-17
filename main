@@ -1,0 +1,65 @@
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+StarterGui:SetCore("SendNotification", {
+    Title = "(= BIND)",
+    Text = "1x: General Script\n2x: Auto Rob\n3x: Auto Arrest",
+    Duration = 7
+})
+
+local executed = {}
+
+local function executeScript(count)
+    if executed[count] then
+        StarterGui:SetCore("SendNotification", {
+            Title = "Safety",
+            Text = "Script " .. count .. " already executed!",
+            Duration = 3
+        })
+        return
+    end
+
+    executed[count] = true
+
+    local url
+    if count == 1 then
+        url = "[rblxscripts.net](https://rblxscripts.net/raw/jailbreak-rendex-hub-script-140-features-and-no-key-e5df23d6)"
+    elseif count == 2 then
+        url = "[scripts.projectauto.xyz](https://scripts.projectauto.xyz/AutoRobV6)"
+    elseif count == 3 then
+        url = "[scripts.projectauto.xyz](https://scripts.projectauto.xyz/AutoArrestV4)"
+    else
+        return
+    end
+
+    local success, err = pcall(function()
+        loadstring(game:HttpGet(url))()
+    end)
+    
+    if not success then
+        warn("Failed to execute script " .. count .. ": " .. tostring(err))
+    end
+end
+
+-- Multi-tap handler
+local pressCount = 0
+local timer = nil
+local tapDelay = 0.45
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed or input.KeyCode ~= Enum.KeyCode.Equals then return end
+
+    pressCount += 1
+
+    if timer then
+        timer:Disconnect()
+    end
+
+    timer = task.delay(tapDelay, function()
+        local finalCount = pressCount
+        pressCount = 0
+        timer = nil
+        
+        task.spawn(executeScript, finalCount)
+    end)
+end)
