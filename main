@@ -1,65 +1,86 @@
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
-StarterGui:SetCore("SendNotification", {
-    Title = "(= BIND)",
-    Text = "1x: General Script\n2x: Auto Rob\n3x: Auto Arrest",
-    Duration = 7
-})
+-- Helper function to safely send alerts (with retry logic in case CoreGui isn't ready)
+local function sendAlert(title, message, duration)
+    task.spawn(function()
+        local success = false
+        while not success do
+            success = pcall(function()
+                StarterGui:SetCore("SendNotification", {
+                    Title = title;
+                    Text = message;
+                    Duration = duration or 3;
+                })
+            end)
+            if not success then task.wait(0.2) end
+        end
+    end)
+end
 
-local executed = {}
+-- Show the cheat-sheet notification safely on execution
+sendAlert("(= BIND)", "1x: General Script\n2x: Auto Rob\n3x: Auto Arrest", 7)
+
+-- Safety Tracker: Tracks if a script has already been executed
+local executedScripts = {
+    [1] = false,
+    [2] = false,
+    [3] = false
+}
+
+local pressCount = 0
+local delayTime = 0.4
+local isWaiting = false
 
 local function executeScript(count)
-    if executed[count] then
-        StarterGui:SetCore("SendNotification", {
-            Title = "Safety",
-            Text = "Script " .. count .. " already executed!",
-            Duration = 3
-        })
-        return
+    -- If the count doesn't exist (e.g., pressed 4+ times)
+    if executedScripts[count] == nil then 
+        sendAlert("Invalid Input", "You pressed " .. count .. " times. Max is 3!")
+        return 
     end
-
-    executed[count] = true
-
-    local url
-    if count == 1 then
-        url = "[rblxscripts.net](https://rblxscripts.net/raw/jailbreak-rendex-hub-script-140-features-and-no-key-e5df23d6)"
-    elseif count == 2 then
-        url = "[scripts.projectauto.xyz](https://scripts.projectauto.xyz/AutoRobV6)"
-    elseif count == 3 then
-        url = "[scripts.projectauto.xyz](https://scripts.projectauto.xyz/AutoArrestV4)"
-    else
-        return
-    end
-
-    local success, err = pcall(function()
-        loadstring(game:HttpGet(url))()
-    end)
     
-    if not success then
-        warn("Failed to execute script " .. count .. ": " .. tostring(err))
+    -- Check if it already ran
+    if executedScripts[count] == true then
+        sendAlert("Safety Triggered", "Script " .. count .. " has already been executed!")
+        return
+    end
+
+    -- Mark it as executed BEFORE running to prevent double-firing
+    executedScripts[count] = true
+
+    if count == 1 then
+        loadstring(game:HttpGet("https://rblxscripts.net/raw/jailbreak-rendex-hub-script-140-features-and-no-key-e5df23d6"))()
+    elseif count == 2 then
+        loadstring(game:HttpGet('https://scripts.projectauto.xyz/AutoRobV6'))()
+    elseif count == 3 then
+        loadstring(game:HttpGet('https://scripts.projectauto.xyz/AutoArrestV4'))()
     end
 end
 
--- Multi-tap handler
-local pressCount = 0
-local timer = nil
-local tapDelay = 0.45
-
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed or input.KeyCode ~= Enum.KeyCode.Equals then return end
-
-    pressCount += 1
-
-    if timer then
-        timer:Disconnect()
-    end
-
-    timer = task.delay(tapDelay, function()
-        local finalCount = pressCount
-        pressCount = 0
-        timer = nil
+    if gameProcessed then return end
+    
+    if input.KeyCode == Enum.KeyCode.Equals then
+        pressCount = pressCount + 1
         
-        task.spawn(executeScript, finalCount)
-    end)
+        if not isWaiting then
+            isWaiting = true
+            
+            -- Wait for the user to finish tapping
+            task.wait(delayTime)
+            
+            -- Capture the count, then safely reset tracking variables immediately
+            local finalCount = pressCount
+            pressCount = 0
+            isWaiting = false
+            
+            -- Safely spawn the execution script with the captured count
+            task.spawn(function()
+                local success, err = pcall(executeScript, finalCount)
+                if not success then
+                    warn("Execution error: " .. tostring(err))
+                end
+            end)
+        end
+    end
 end)
